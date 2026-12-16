@@ -53,5 +53,5 @@ Before the slot: open **https://learners-peer-tutoring.vercel.app** 5 minutes ea
 3. Architecture diagram
 4. ER diagram + business rules table
 5. Security: Argon2, JWT, ownership checks, DB constraints
-6. Testing: 24 automated tests + manual checklist
+6. Testing: 43 automated tests + manual checklist
 7. Contributions & AI-use statement
