@@ -1,0 +1,57 @@
+# Defence plan (15 minutes)
+
+Before the slot: open **https://learners-peer-tutoring.vercel.app** 5 minutes early (the free database wakes up in 1–2 s), plus the local version as a backup (`docker compose up -d`, `uvicorn app.main:app`, `python -m scripts.seed --reset`). Open the app in **two browser windows** (normal: `dias`, private: `madina`), the GitHub repository (https://github.com/Ansar0312/learners), `/docs`, and the slides.
+
+> Order: show the **required** features first (the extra features don't replace them), then the extras if time allows.
+
+| Time | Who | What |
+|---|---|---|
+| 0–2 | Student 4 | Problem, users (students as tutors and learners), architecture: browser → Fetch → FastAPI (routers → services) → SQLAlchemy → PostgreSQL |
+| 2–7 | Student 3 drives, Student 4 explains | Live demo (below) |
+| 7–13 | Each student ~1.5 min | Own part + questions |
+| 13–15 | All | Extra questions |
+
+## Live demo script (5 min)
+
+1. Register a new user → logged in (Argon2 + JWT).
+2. I tutor → create a session → edit it → reload the page (persistence).
+3. Other window (madina) → Sessions → filter "Calculus" → book it.
+4. First window → I tutor → see "Student: madina" (tutor booking overview).
+5. Third user/alikhan tries to book the same session → **rejected 409** (capacity).
+6. Tutor tries to book own session in `/docs` → **400**; PATCH another user's session → **403**; no token → **401**.
+7. madina cancels → session open again → another user rebooks.
+8. Delete the session. Optionally restart the backend and reload — data stays.
+9. Show `pytest` output (43 passed) against `learners_test`.
+
+### Extra features (1–2 min, if time allows)
+
+10. **Recommendations** — Sessions tab as `dias`: "Recommended for you" with the reason (subject studied before, top-rated tutor).
+11. **Search** — type "sql" in the search box.
+12. **Ratings** — as `madina`: My bookings → Past sessions → "Chain rule drills" → 4★ + comment → the rating on aigerim's cards changes.
+13. **Profile & certificate** — click tutor `aigerim` → stats and reviews; log in as aigerim → My profile → "Open my tutoring certificate" → Print / save as PDF.
+14. **Video call** — I tutor → create a session with "Online session" → "Join video call". Explain: the link is returned only to the tutor and the booked student (show in `/docs` that another user gets `"meeting_url": null`).
+15. **Add to calendar** — My bookings → "Add to calendar" downloads an `.ics` file.
+16. **Notifications** — window 2 (`madina`) books a session of `dias` → in window 1 the bell badge shows **1** within ~20 s → open the bell → click the notification.
+17. **Chat** — `dias` → Messages → madina → write a message → it appears in madina's open chat in ~4 s. Show the Messages badge. Show that a third user gets **403** for this chat in `/docs`.
+18. **Reply to review** — `aigerim` → My profile → reply to a review → `madina` gets a "replied to your review" notification; rating breakdown bars on the profile.
+
+## Each member must be able to answer
+
+**Everyone:** trace "Book session" click: `views.js` button → `app.js` handler → `api.book()` (fetch POST with Bearer token) → `routers/sessions.py::book_session` → `deps.get_current_user` (JWT) → `booking_service.book_session` (lock, rules) → INSERT → 201 JSON → `refresh()` → DOM re-render.
+
+- **Student 1 (DB):** `notifications` (FK `ON DELETE SET NULL`, index on `(user_id, is_read)`) and `messages` (index `(booking_id, id)` for polling); migration 0003. Why `reviews` references `bookings` (proves the student attended) and is UNIQUE per booking; the `is_online = (meeting_url IS NOT NULL)` check; migration 0002 (`ALTER TABLE … ADD COLUMN`). Why `bookings` is a separate table; partial unique index and what happens with two simultaneous bookings; why cancelled rows are kept; `ON DELETE CASCADE`; how Alembic migration works; why tests use another database.
+- **Student 2 (Backend):** notifications are created in the same transaction as the action (`notify()` before `commit`); chat permissions (participants only, read-only after cancel); one unread notification per chat. Review rules (who/when/once) and their status codes; how recommendations are scored (`session_service.recommended`); why `meeting_url` is hidden from non-participants in `to_out`. Router vs service vs schema; how ownership is checked (`tutor_id` from JWT, never from the request body); status codes 400/401/403/404/409/422; `SELECT … FOR UPDATE`; Argon2 vs plain SHA-256; JWT structure and expiry.
+- **Student 3 (Frontend):** chat bubbles and `role="log"`; notification list; rating breakdown bars. Accessible star rating (radio buttons in a `fieldset`); `@media print` for the certificate. Responsive grid/media queries; semantic HTML, labels, `aria-pressed`, `aria-live`, focus styles, skip link; why `esc()` is used before `innerHTML` (XSS).
+- **Student 4 (Integration):** polling (`setInterval` 20 s for badges, 4 s for an open chat with `after_id`, paused when the tab is hidden), keeping the typed draft while new messages arrive; why polling instead of WebSockets on Vercel serverless. Debounced search (350 ms) and keeping focus after re-render; `.ics` data URL; Vercel deployment (static frontend + Python function + Neon). `api.js` request wrapper: headers, status check, 401 → logout, network errors; loading/empty/error/success states; token storage and logout; CORS vs same-origin serving.
+
+**One real problem we investigated and fixed** (examples — use your own): 1) two users could book the same session at the same moment → added row lock + partial unique index, verified with 12 parallel requests; 2) times from `datetime-local` were shifted → frontend now sends UTC ISO strings, backend stores `timestamptz`; 3) `import app.models` in `conftest.py` shadowed the FastAPI `app` object → removed the import.
+
+## Slides (6–7)
+
+1. Title, team, topic
+2. Problem & users, 3 user scenarios
+3. Architecture diagram
+4. ER diagram + business rules table
+5. Security: Argon2, JWT, ownership checks, DB constraints
+6. Testing: 24 automated tests + manual checklist
+7. Contributions & AI-use statement
