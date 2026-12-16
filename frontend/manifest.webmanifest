@@ -1,0 +1,10 @@
+{
+  "name": "Learners — Peer tutoring",
+  "short_name": "Learners",
+  "description": "Book a session with a student who has been there, or share what you know.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f3f1fb",
+  "theme_color": "#1e1b5e",
+  "icons": [{ "src": "assets/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

@@ -57,8 +57,9 @@ export const api = {
   // meta
   subjects: () => request("/api/subjects"),
   // sessions (main resource, full CRUD)
-  listSessions: (subject, available, q, saved) =>
-    request("/api/sessions", { query: { subject, available: available || undefined, q, saved: saved || undefined } }),
+  listSessions: (subject, available, q, saved, sort) =>
+    request("/api/sessions", { query: { subject, available: available || undefined, q, saved: saved || undefined, sort: sort === "date" ? undefined : sort } }),
+  stats: () => request("/api/stats"),
   mySessions: () => request("/api/sessions/mine"),
   getSession: (id) => request(`/api/sessions/${id}`),
   createSession: (data) => request("/api/sessions", { method: "POST", body: data }),

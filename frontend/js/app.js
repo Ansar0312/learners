@@ -3,7 +3,7 @@ import { api, token, setUnauthorizedHandler, ApiError } from "./api.js";
 import { $, toast, withBusy, fromLocalInput } from "./ui.js";
 import {
   authView, sessionsView, bookingsView, teachView, profileView, certificateView,
-  notificationsView, chatsView, chatView, calendarView, weekStart,
+  notificationsView, chatsView, chatView, calendarView, weekStart, statsView,
 } from "./views.js";
 
 const view = $("#view");
@@ -17,6 +17,8 @@ const state = {
   filter: "All",
   availableOnly: false,
   savedOnly: false,
+  sort: "date",
+  stats: null,
   calWeek: weekStart().getTime(),
   calItems: [],
   waiting: [],
@@ -72,7 +74,7 @@ function render() {
   $("#bell").setAttribute("aria-current", state.tab === "notifications" ? "page" : "false");
   const views = {
     sessions: sessionsView, bookings: bookingsView, teach: teachView, profile: profileView, certificate: certificateView,
-    notifications: notificationsView, chats: chatsView, chat: chatView, calendar: calendarView,
+    notifications: notificationsView, chats: chatsView, chat: chatView, calendar: calendarView, stats: statsView,
   };
   view.innerHTML = views[state.tab]({ ...state, me: state.user });
   if (state.tab === "chat") {
@@ -135,13 +137,14 @@ document.addEventListener("visibilitychange", () => visible() && updateCounts())
 async function fetchTab() {
   const subject = state.filter === "All" ? undefined : state.filter;
   if (state.tab === "sessions") {
-    const [data, recs] = await Promise.all([api.listSessions(subject, state.availableOnly, state.q || undefined, state.savedOnly), api.recommended()]);
+    const [data, recs] = await Promise.all([api.listSessions(subject, state.availableOnly, state.q || undefined, state.savedOnly, state.sort), api.recommended()]);
     return { data, recs };
   }
   if (state.tab === "bookings") {
     const [data, waiting] = await Promise.all([api.myBookings(), api.waitingSessions()]);
     return { data, waiting };
   }
+  if (state.tab === "stats") return { stats: await api.stats() };
   if (state.tab === "calendar") {
     const [booked, teaching] = await Promise.all([api.myBookings(), api.mySessions()]);
     const calItems = [
@@ -266,6 +269,7 @@ view.addEventListener("click", async (e) => {
       return render();
     }
     if (act === "cal-open") return go(b.dataset.tab);
+    if (act === "export-csv") return exportCsv(state.data);
     if (act === "edit-profile" || act === "cancel-profile") {
       Object.assign(state, { editingProfile: act === "edit-profile", profileForm: null, profileErrors: [] });
       render();
@@ -339,6 +343,10 @@ view.addEventListener("input", (e) => {
 });
 
 view.addEventListener("change", (e) => {
+  if (e.target.dataset.act === "sort") {
+    state.sort = e.target.value;
+    return load();
+  }
   if (e.target.dataset.act === "saved-only") {
     state.savedOnly = e.target.checked;
     return load();
@@ -491,7 +499,10 @@ view.addEventListener("submit", async (e) => {
       starts_at: fromLocalInput(values.starts_at),
       place: values.place.trim(),
       is_online: values.is_online === "on",
+      duration_minutes: Number(values.duration_minutes || 60),
     };
+    const repeat = Number(values.repeat_weeks || 1);
+    if (!state.editing && repeat > 1) body.repeat_weeks = repeat;
     state.saving = true;
     state.formError = "";
     render();
@@ -501,7 +512,7 @@ view.addEventListener("submit", async (e) => {
         toast("Session updated.");
       } else {
         await api.createSession(body);
-        toast(body.is_online ? "Online session created with a private video-call link." : "Session created.");
+        toast(repeat > 1 ? `${repeat} weekly sessions created.` : body.is_online ? "Online session created with a private video-call link." : "Session created.");
       }
       resetTeachForm();
       return refresh();
@@ -541,3 +552,28 @@ $("#theme").onclick = () => {
   state.status = "ready";
   render();
 })();
+
+// ---------- extras: CSV export, "/" shortcut, installable app ----------
+function exportCsv(bookings) {
+  const cell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const rows = [["Title", "Subject", "Tutor", "Starts", "Length (min)", "Place", "Online", "My rating"]].concat(
+    bookings.map((b) => [b.session.title, b.session.subject, b.session.tutor.username, new Date(b.session.starts_at).toLocaleString("en-GB"),
+      b.session.duration_minutes, b.session.place, b.session.is_online ? "yes" : "no", b.review?.rating ?? ""])
+  );
+  const blob = new Blob(["\ufeff" + rows.map((r) => r.map(cell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: "my-bookings.csv" });
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast("Downloaded my-bookings.csv");
+}
+
+document.addEventListener("keydown", (e) => {
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable;
+  if (e.key === "/" && !typing && state.user && !e.metaKey && !e.ctrlKey) {
+    e.preventDefault();
+    if (state.tab !== "sessions") go("sessions");
+    setTimeout(() => view.querySelector('[data-act="search"]')?.focus(), 50);
+  }
+});
+
+if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("/sw.js").catch(() => {});

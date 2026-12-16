@@ -1,15 +1,15 @@
 # Как каждый заливает свою часть на GitHub
 
-Проект готов: 56 тестов проходят, сайт задеплоен на https://learners-peer-tutoring.vercel.app. Проект разделён на **4 части, которые не пересекаются по файлам**. Каждый участник заливает свою часть **со своего аккаунта** в **один общий** репозиторий **https://github.com/Ansar0312/learners**: ветка → коммиты → Pull Request → ревью напарника → merge в `main`. Так в истории GitHub видно, кто что сделал.
+Проект готов: 64 тестов проходят, сайт задеплоен на https://learners-peer-tutoring.vercel.app. Проект разделён на **4 части, которые не пересекаются по файлам**. Каждый участник заливает свою часть **со своего аккаунта** в **один общий** репозиторий **https://github.com/Ansar0312/learners**: ветка → коммиты → Pull Request → ревью напарника → merge в `main`. Так в истории GitHub видно, кто что сделал.
 
 ## Части
 
 | Архив | Кто (GitHub) | Что внутри | Ветка | Коммитов | Ревьюер PR |
 |---|---|---|---|---|---|
-| `part1_database.zip` | Student 1 — **dosvinci** | Docker PostgreSQL, модели (8 таблиц), миграции 0001–0005, сид-данные, настройка pytest, тесты входа и БД, ERD | `part1-database` | 11 | abayabay1234 |
-| `part2_backend.zip` | Student 2 — **abayabay1234** | Argon2/JWT, схемы, сервисы (бронь, отзывы, чат, уведомления, рекомендации, профиль, избранное, очередь, смена пароля), роутеры, `main.py`, тесты API | `part2-backend` | 15 | dosvinci |
+| `part1_database.zip` | Student 1 — **dosvinci** | Docker PostgreSQL, модели (8 таблиц), миграции 0001–0006, сид-данные, настройка pytest, тесты входа и БД, ERD | `part1-database` | 11 | abayabay1234 |
+| `part2_backend.zip` | Student 2 — **abayabay1234** | Argon2/JWT, схемы, сервисы (бронь, отзывы, чат, уведомления, рекомендации, профиль, избранное, очередь, смена пароля), роутеры, `main.py`, тесты API | `part2-backend` | 16 | dosvinci |
 | `part3_frontend_ui.zip` | Student 3 — **4-й участник** | `index.html`, CSS, картинка, `ui.js`, `views.js` (все экраны, форма профиля), чек-лист ручных тестов | `part3-frontend-ui` | 6 | Ansar0312 |
-| `part4_integration.zip` | Student 4 — **Ansar0312** (залито: PR #1; обновления — отдельным PR) | `config.js`, `api.js`, `app.js` (fetch, токен, опрос сервера), Vercel, README, план защиты, этот гайд | `part4-integration` | 6 | 4-й участник |
+| `part4_integration.zip` | Student 4 — **Ansar0312** (залито: PR #1; обновления — отдельным PR) | `config.js`, `api.js`, `app.js` (fetch, токен, опрос сервера), Vercel, README, план защиты, этот гайд | `part4-integration` | 7 | 4-й участник |
 
 В каждом архиве лежат папка `files/` (файлы уже разложены по путям проекта) и `ИНСТРУКЦИЯ.md` с готовыми командами.
 
@@ -57,7 +57,7 @@ git push -u origin part1-database
 ## После всех merge (вместе)
 
 1. Свежий клон на чужом ноутбуке, установка строго по README — проект должен запуститься.
-2. `pytest` — 56 passed.
+2. `pytest` — 64 passed.
 3. Пройти [MANUAL_TESTS.md](MANUAL_TESTS.md).
 4. Тег и архив для Moodle:
 
