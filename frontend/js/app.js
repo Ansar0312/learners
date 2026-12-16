@@ -3,7 +3,7 @@ import { api, token, setUnauthorizedHandler, ApiError } from "./api.js";
 import { $, toast, withBusy, fromLocalInput } from "./ui.js";
 import {
   authView, sessionsView, bookingsView, teachView, profileView, certificateView,
-  notificationsView, chatsView, chatView,
+  notificationsView, chatsView, chatView, calendarView, weekStart,
 } from "./views.js";
 
 const view = $("#view");
@@ -16,6 +16,14 @@ const state = {
   // sessions tab
   filter: "All",
   availableOnly: false,
+  savedOnly: false,
+  calWeek: weekStart().getTime(),
+  calItems: [],
+  waiting: [],
+  changingPassword: false,
+  passwordErrors: [],
+  passwordError: "",
+  passwordSaving: false,
   q: "",
   recs: [],
   // current tab data: status is "loading" | "ready" | "error"
@@ -64,7 +72,7 @@ function render() {
   $("#bell").setAttribute("aria-current", state.tab === "notifications" ? "page" : "false");
   const views = {
     sessions: sessionsView, bookings: bookingsView, teach: teachView, profile: profileView, certificate: certificateView,
-    notifications: notificationsView, chats: chatsView, chat: chatView,
+    notifications: notificationsView, chats: chatsView, chat: chatView, calendar: calendarView,
   };
   view.innerHTML = views[state.tab]({ ...state, me: state.user });
   if (state.tab === "chat") {
@@ -127,10 +135,21 @@ document.addEventListener("visibilitychange", () => visible() && updateCounts())
 async function fetchTab() {
   const subject = state.filter === "All" ? undefined : state.filter;
   if (state.tab === "sessions") {
-    const [data, recs] = await Promise.all([api.listSessions(subject, state.availableOnly, state.q || undefined), api.recommended()]);
+    const [data, recs] = await Promise.all([api.listSessions(subject, state.availableOnly, state.q || undefined, state.savedOnly), api.recommended()]);
     return { data, recs };
   }
-  if (state.tab === "bookings") return { data: await api.myBookings() };
+  if (state.tab === "bookings") {
+    const [data, waiting] = await Promise.all([api.myBookings(), api.waitingSessions()]);
+    return { data, waiting };
+  }
+  if (state.tab === "calendar") {
+    const [booked, teaching] = await Promise.all([api.myBookings(), api.mySessions()]);
+    const calItems = [
+      ...booked.map((b) => ({ ...b.session, role: "learn", tutor: b.session.tutor.username })),
+      ...teaching.map((s) => ({ ...s, role: "teach", student: s.student?.username })),
+    ];
+    return { calItems };
+  }
   if (state.tab === "teach") {
     const [data, profile] = await Promise.all([api.mySessions(), api.profile(state.user.id)]);
     return { data, profile };
@@ -176,6 +195,7 @@ async function refresh() {
 function resetTeachForm() {
   Object.assign(state, { editing: null, form: null, formError: "", formErrors: [], saving: false, confirmDel: null });
   Object.assign(state, { editingProfile: false, profileForm: null, profileErrors: [], profileSaving: false });
+  Object.assign(state, { changingPassword: false, passwordErrors: [], passwordError: "", passwordSaving: false });
 }
 
 function go(tab, extra = {}) {
@@ -220,6 +240,32 @@ view.addEventListener("click", async (e) => {
     if (act === "certificate") return go("certificate", { profileId: state.profile.user.id });
     if (act === "back") return go(state.tab === "certificate" ? "profile" : state.prevTab);
     if (act === "print") return window.print();
+    if (act === "change-password" || act === "cancel-password") {
+      Object.assign(state, { changingPassword: act === "change-password", passwordErrors: [], passwordError: "" });
+      render();
+      return view.querySelector("#password-form input[name=current_password]")?.focus();
+    }
+    if (act === "save" || act === "unsave") {
+      await (act === "save" ? api.saveSession(+b.dataset.id) : api.unsaveSession(+b.dataset.id));
+      toast(act === "save" ? "Saved. Find it with the “♥ Saved” filter." : "Removed from saved.");
+      return refresh();
+    }
+    if (act === "join-wait") {
+      const r = await withBusy(b, () => api.joinWaitlist(+b.dataset.id));
+      toast(`You are #${r.position} in line. If the place frees up, it is booked for you automatically.`);
+      return refresh();
+    }
+    if (act === "leave-wait") {
+      await withBusy(b, () => api.leaveWaitlist(+b.dataset.id));
+      toast("You left the waitlist.");
+      return refresh();
+    }
+    if (act === "cal-prev" || act === "cal-next" || act === "cal-today") {
+      const week = 7 * 86400000;
+      state.calWeek = act === "cal-today" ? weekStart().getTime() : weekStart(new Date(state.calWeek + (act === "cal-next" ? week : -week) + 43200000)).getTime();
+      return render();
+    }
+    if (act === "cal-open") return go(b.dataset.tab);
     if (act === "edit-profile" || act === "cancel-profile") {
       Object.assign(state, { editingProfile: act === "edit-profile", profileForm: null, profileErrors: [] });
       render();
@@ -236,7 +282,7 @@ view.addEventListener("click", async (e) => {
       await api.readNotification(+id);
       if (kind === "message_received" && booking) return go("chat", { chatId: +booking, chat: null, draft: "" });
       if (kind === "booking_created" || kind === "review_received") return go("teach");
-      if (kind === "session_changed" || kind === "session_deleted" || kind === "review_reply") return go("bookings");
+      if (kind === "session_changed" || kind === "session_deleted" || kind === "review_reply" || kind === "waitlist_promoted") return go("bookings");
       return refresh().then(updateCounts);
     }
     if (act === "book") {
@@ -293,6 +339,10 @@ view.addEventListener("input", (e) => {
 });
 
 view.addEventListener("change", (e) => {
+  if (e.target.dataset.act === "saved-only") {
+    state.savedOnly = e.target.checked;
+    return load();
+  }
   if (e.target.dataset.act === "available") {
     state.availableOnly = e.target.checked;
     load();
@@ -359,6 +409,26 @@ view.addEventListener("submit", async (e) => {
       state.profileErrors = err.errors || [];
       state.profileSaving = false;
       if (!state.profileErrors.length) toast(err.message, "bad");
+      return render();
+    }
+  }
+
+  if (f.id === "password-form") {
+    state.passwordErrors = [];
+    state.passwordError = "";
+    if (values.new_password !== values.new_password2) {
+      state.passwordErrors = [{ field: "new_password2", message: "The passwords do not match." }];
+      return render();
+    }
+    state.passwordSaving = true;
+    render();
+    try {
+      await api.changePassword(values.current_password, values.new_password);
+      Object.assign(state, { changingPassword: false, passwordSaving: false });
+      toast("Password changed. Use the new one next time you log in.");
+      return render();
+    } catch (err) {
+      Object.assign(state, { passwordErrors: err.errors || [], passwordError: err.errors?.length ? "" : err.message, passwordSaving: false });
       return render();
     }
   }
@@ -449,10 +519,12 @@ document.querySelectorAll(".tab").forEach((b) => (b.onclick = () => go(b.dataset
 $("#me").onclick = () => state.user && go("profile", { profileId: state.user.id });
 $("#bell").onclick = () => state.user && go("notifications");
 $("#logout").onclick = () => logout();
+// Light theme by default; the button switches to dark and the choice is remembered.
+if (localStorage.getItem("theme") === "dark") document.documentElement.dataset.theme = "dark";
 $("#theme").onclick = () => {
   const r = document.documentElement;
-  const dark = r.dataset.theme ? r.dataset.theme === "dark" : matchMedia("(prefers-color-scheme:dark)").matches;
-  r.dataset.theme = dark ? "light" : "dark";
+  r.dataset.theme = r.dataset.theme === "dark" ? "light" : "dark";
+  localStorage.setItem("theme", r.dataset.theme);
 };
 
 // ---------- start ----------
