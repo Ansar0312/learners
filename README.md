@@ -12,7 +12,7 @@ Students who are good at a subject publish tutoring sessions; other students bro
 | Backend | Python 3.11+, FastAPI, Pydantic v2, separate `routers / schemas / models / services` |
 | Database | PostgreSQL 16, SQLAlchemy 2.x, Alembic migrations |
 | Security | Registration, login, JWT (Bearer), Argon2 password hashing, backend ownership checks, frontend logout |
-| Tests | pytest + FastAPI TestClient, 43 tests on a **separate** PostgreSQL database (`learners_test`) |
+| Tests | pytest + FastAPI TestClient, 48 tests on a **separate** PostgreSQL database (`learners_test`) |
 
 ## Features
 
@@ -30,6 +30,7 @@ The topic lists *video calls, certification, ratings and recommendations* (and t
 | Feature | What it does | Rules / security |
 |---|---|---|
 | **Ratings & reviews** | After a session took place, the student rates the tutor 1–5★ with an optional comment. Average rating and a 5→1★ breakdown are shown on cards and the profile. The tutor can **reply** to each review once. | Only the booked student; only after the start time; not for cancelled bookings; one review per booking (`UNIQUE booking_id`, 409); `CHECK rating BETWEEN 1 AND 5`; `CHECK author_id <> tutor_id` |
+| **Editable profile** | My profile → “Edit profile”: full name, major (with suggestions), year of study, short bio. Shown on the profile; the major appears next to the tutor's name on every session card. | Only your own profile (user taken from the JWT, no id in the URL); unknown fields such as `username` → 422; `CHECK study_year BETWEEN 1 AND 6`; text escaped |
 | **Notifications** | Bell icon with an unread badge: new booking, cancellation, changed/deleted session, new review, reply to your review, new message. Mark one or all as read; clicking opens the related page. Polled every 20 s. | Created in the same transaction as the action; users see only their own (someone else's id → 404); `CHECK kind IN (…)` |
 | **Chat** | "Messages" tab: one conversation per booking between the tutor and the student, new messages appear every 4 s (polling, no WebSockets), unread badge. "💬 Message" buttons in My bookings and I tutor. | Only the two participants (403 for others); cancelled booking → read-only (400); 1–500 chars, `CHECK` not blank; text is escaped; one unread notification per chat instead of one per message |
 | **Online sessions / video call** | Tutor ticks "Online session"; the server generates a private Jitsi Meet room link ("Join video call"). | Link is returned **only to the tutor and the booked student** (`null` for everyone else); `CHECK is_online = (meeting_url IS NOT NULL)` |
@@ -94,7 +95,6 @@ Requirements: **Python 3.11+**, **Docker Desktop** (or a local PostgreSQL 14+), 
 # 0. Get the code
 git clone https://github.com/Ansar0312/learners.git && cd learners
 
-```bash
 # 1. Database (from the project root)
 docker compose up -d
 
@@ -139,7 +139,7 @@ Tests use **`TEST_DATABASE_URL`** (`learners_test`), never the main database: al
 ```bash
 cd backend
 source .venv/bin/activate
-pytest            # 43 passed
+pytest            # 48 passed
 pytest -v         # list every test
 ```
 
@@ -152,7 +152,7 @@ pytest -v         # list every test
 | Another user's unauthorized modification rejected | `test_sessions.py::test_other_user_cannot_modify_or_delete`, `test_bookings.py::test_unrelated_user_cannot_cancel` |
 | Invalid input / topic rule violation rejected | `test_sessions.py::test_invalid_session_input_rejected`, `test_bookings.py::test_self_booking_rejected`, `…_second_booking_rejected_when_full` |
 
-Plus cancellation & rebooking, tutor overview, subject filter, Argon2 storage, database constraints (`test_database.py`) and the extra features (`test_extras.py`: review rules, meeting-link privacy, recommendations, search, locked past sessions; `test_social.py`: notifications, chat permissions, review replies). Manual browser checks: [docs/MANUAL_TESTS.md](docs/MANUAL_TESTS.md).
+Plus cancellation & rebooking, tutor overview, subject filter, Argon2 storage, database constraints (`test_database.py`) and the extra features (`test_extras.py`: review rules, meeting-link privacy, recommendations, search, locked past sessions; `test_social.py`: notifications, chat permissions, review replies; `test_profile.py`: editable profile). Manual browser checks: [docs/MANUAL_TESTS.md](docs/MANUAL_TESTS.md).
 
 ## API
 
@@ -176,7 +176,8 @@ All endpoints except register/login/subjects/health need `Authorization: Bearer 
 | POST | `/api/bookings/{id}/cancel` | Cancel (student or tutor) | 200 | 403, 404, 409 already cancelled |
 | GET | `/api/sessions/recommended` | *Extra:* 3 recommended sessions with a reason | 200 | 401 |
 | POST | `/api/bookings/{id}/review` | *Extra:* rate the tutor 1–5 after the session | 201 | 400 not yet / cancelled, 403 not your booking, 409 already reviewed, 422 |
-| GET | `/api/users/{id}/profile` | *Extra:* profile, stats, rating breakdown, reviews, certificate eligibility | 200 | 404 |
+| GET | `/api/users/{id}/profile` | *Extra:* profile (full name, major, year, bio), stats, rating breakdown, reviews, certificate eligibility | 200 | 404 |
+| GET · PATCH | `/api/users/me` | *Extra:* read / edit my full name, major, year of study (1–6) and bio | 200 | 401, 422 |
 | POST | `/api/reviews/{id}/reply` | *Extra:* tutor replies to a review once | 200 | 403 not your review, 404, 409 already replied |
 | GET | `/api/notifications` | *Extra:* my latest 30 notifications + unread count | 200 | 401 |
 | GET | `/api/notifications/unread-count` | *Extra:* `{unread, messages}` for the badges (polled) | 200 | 401 |
@@ -213,7 +214,7 @@ cd backend && ALEMBIC_DATABASE_URL="postgresql+psycopg://<rest of DATABASE_URL_U
 
 ## Database
 
-Six tables: `users`, `tutoring_sessions`, `bookings` (required scope) and `reviews`, `notifications`, `messages` (extra features). Migrations: `0001_initial_schema`, `0002_reviews_and_online_sessions`, `0003_notifications_chat_review_reply`. See the ER diagram: **[docs/ERD.md](docs/ERD.md)**. Schema changes go through Alembic:
+Six tables: `users`, `tutoring_sessions`, `bookings` (required scope) and `reviews`, `notifications`, `messages` (extra features). Migrations: `0001_initial_schema`, `0002_reviews_and_online_sessions`, `0003_notifications_chat_review_reply`, `0004_editable_user_profile`. See the ER diagram: **[docs/ERD.md](docs/ERD.md)**. Schema changes go through Alembic:
 
 ```bash
 alembic revision --autogenerate -m "describe change"
@@ -224,10 +225,10 @@ alembic upgrade head
 
 | Member | Primary responsibility | Main files | Reviewed |
 |---|---|---|---|
-| Student 1 — @dosvinci | Database: models, relationships, migrations, ERD, seed data, DB tests; extra: `reviews`, `notifications`, `messages` tables, online-session columns, migrations 0002–0003 | `app/models/`, `app/database.py`, `app/config.py`, `alembic/`, `docker-compose.yml`, `scripts/seed.py`, `tests/conftest.py`, `tests/test_auth.py`, `tests/test_database.py`, `docs/ERD.md` | Student 2 |
-| Student 2 — @abayabay1234 | Backend: CRUD, booking workflow, auth/JWT, ownership checks, API tests; extra: reviews & replies, notifications, chat, recommendations, profile, search | `app/main.py`, `app/security.py`, `app/deps.py`, `app/exceptions.py`, `app/schemas/`, `app/services/`, `app/routers/`, `tests/test_sessions.py`, `tests/test_bookings.py`, `tests/test_extras.py`, `tests/test_social.py` | Student 1 |
-| Student 3 — _name_ | Frontend: pages, forms, responsive styling, accessibility; extra: star rating input, profile & rating breakdown, printable certificate, chat and notification screens | `frontend/index.html`, `frontend/css/`, `frontend/js/views.js`, `frontend/js/ui.js`, `frontend/assets/`, `docs/MANUAL_TESTS.md` | Student 4 |
-| Student 4 — @Ansar0312 | Frontend API/auth integration, UI states, integration checks, README, Vercel deployment; extra: notification/chat polling and badges, video-call link, calendar export, search | `frontend/js/api.js`, `frontend/js/app.js`, `frontend/js/config.js`, `vercel.json`, `api/index.py`, `README.md`, `docs/DEFENCE.md` | Student 3 |
+| Student 1 — @dosvinci | Database: models, relationships, migrations, ERD, seed data, DB tests; extra: `reviews`, `notifications`, `messages` tables, online-session and profile columns, migrations 0002–0004 | `app/models/`, `app/database.py`, `app/config.py`, `alembic/`, `docker-compose.yml`, `scripts/seed.py`, `tests/conftest.py`, `tests/test_auth.py`, `tests/test_database.py`, `docs/ERD.md` | Student 2 |
+| Student 2 — @abayabay1234 | Backend: CRUD, booking workflow, auth/JWT, ownership checks, API tests; extra: reviews & replies, notifications, chat, recommendations, profile & profile editing, search | `app/main.py`, `app/security.py`, `app/deps.py`, `app/exceptions.py`, `app/schemas/`, `app/services/`, `app/routers/`, `tests/test_sessions.py`, `tests/test_bookings.py`, `tests/test_extras.py`, `tests/test_social.py`, `tests/test_profile.py` | Student 1 |
+| Student 3 — _name_ | Frontend: pages, forms, responsive styling, accessibility; extra: star rating input, profile, edit-profile form & rating breakdown, printable certificate, chat and notification screens | `frontend/index.html`, `frontend/css/`, `frontend/js/views.js`, `frontend/js/ui.js`, `frontend/assets/`, `docs/MANUAL_TESTS.md` | Student 4 |
+| Student 4 — @Ansar0312 | Frontend API/auth integration, UI states, integration checks, README, Vercel deployment; extra: notification/chat polling and badges, saving the profile form, video-call link, calendar export, search | `frontend/js/api.js`, `frontend/js/app.js`, `frontend/js/config.js`, `vercel.json`, `api/index.py`, `README.md`, `docs/DEFENCE.md` | Student 3 |
 
 All members reviewed at least one pull request of another member and can explain the full request → response flow.
 

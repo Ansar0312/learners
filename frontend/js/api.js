@@ -71,6 +71,7 @@ export const api = {
   recommended: () => request("/api/sessions/recommended"),
   review: (bookingId, rating, comment) => request(`/api/bookings/${bookingId}/review`, { method: "POST", body: { rating, comment } }),
   profile: (userId) => request(`/api/users/${userId}/profile`),
+  updateProfile: (data) => request("/api/users/me", { method: "PATCH", body: data }),
   replyToReview: (reviewId, reply) => request(`/api/reviews/${reviewId}/reply`, { method: "POST", body: { reply } }),
   // notifications
   notifications: () => request("/api/notifications"),

@@ -42,6 +42,11 @@ const state = {
   formErrors: [],
   saving: false,
   confirmDel: null,
+  // profile editing (extra)
+  editingProfile: false,
+  profileForm: null,
+  profileErrors: [],
+  profileSaving: false,
 };
 
 let loadSeq = 0; // ignore responses from an older request if the user switched tabs quickly
@@ -170,6 +175,7 @@ async function refresh() {
 
 function resetTeachForm() {
   Object.assign(state, { editing: null, form: null, formError: "", formErrors: [], saving: false, confirmDel: null });
+  Object.assign(state, { editingProfile: false, profileForm: null, profileErrors: [], profileSaving: false });
 }
 
 function go(tab, extra = {}) {
@@ -214,6 +220,11 @@ view.addEventListener("click", async (e) => {
     if (act === "certificate") return go("certificate", { profileId: state.profile.user.id });
     if (act === "back") return go(state.tab === "certificate" ? "profile" : state.prevTab);
     if (act === "print") return window.print();
+    if (act === "edit-profile" || act === "cancel-profile") {
+      Object.assign(state, { editingProfile: act === "edit-profile", profileForm: null, profileErrors: [] });
+      render();
+      return view.querySelector("#profile-form input[name=full_name]")?.focus();
+    }
     if (act === "open-chat") return go("chat", { chatId: +b.dataset.booking, chat: null, draft: "" });
     if (act === "back-chats") return go("chats");
     if (act === "read-all") {
@@ -293,6 +304,13 @@ view.addEventListener("change", (e) => {
 });
 
 // ---------- forms ----------
+view.addEventListener("input", (e) => {
+  if (e.target.name === "bio" && e.target.form?.id === "profile-form") {
+    const c = view.querySelector("#bio-count");
+    if (c) c.textContent = `${e.target.value.length}/300`;
+  }
+});
+
 view.addEventListener("submit", async (e) => {
   e.preventDefault();
   const f = e.target;
@@ -321,6 +339,28 @@ view.addEventListener("submit", async (e) => {
     }
     state.authBusy = false;
     return render();
+  }
+
+  if (f.id === "profile-form") {
+    state.profileForm = values; // keep what the user typed if saving fails
+    state.profileErrors = [];
+    const body = {
+      full_name: values.full_name.trim(), major: values.major.trim(), bio: values.bio.trim(),
+      study_year: values.study_year ? +values.study_year : null,
+    };
+    state.profileSaving = true;
+    render();
+    try {
+      await api.updateProfile(body);
+      toast("Profile saved.");
+      Object.assign(state, { editingProfile: false, profileForm: null, profileSaving: false });
+      return refresh();
+    } catch (err) {
+      state.profileErrors = err.errors || [];
+      state.profileSaving = false;
+      if (!state.profileErrors.length) toast(err.message, "bad");
+      return render();
+    }
   }
 
   if (f.id === "chat-form") {
