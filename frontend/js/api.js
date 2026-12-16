@@ -60,6 +60,12 @@ export const api = {
   listSessions: (subject, available, q, saved, sort) =>
     request("/api/sessions", { query: { subject, available: available || undefined, q, saved: saved || undefined, sort: sort === "date" ? undefined : sort } }),
   stats: () => request("/api/stats"),
+  // admin (extra): the server answers 403 to everyone who is not an admin
+  adminUsers: (q) => request("/api/admin/users", { query: { q } }),
+  adminSetBlocked: (id, value) => request(`/api/admin/users/${id}/blocked`, { method: "PUT", body: { value } }),
+  adminSetAdmin: (id, value) => request(`/api/admin/users/${id}/admin`, { method: "PUT", body: { value } }),
+  adminDeleteSession: (id) => request(`/api/admin/sessions/${id}`, { method: "DELETE" }),
+  adminDeleteReview: (id) => request(`/api/admin/reviews/${id}`, { method: "DELETE" }),
   mySessions: () => request("/api/sessions/mine"),
   getSession: (id) => request(`/api/sessions/${id}`),
   createSession: (data) => request("/api/sessions", { method: "POST", body: data }),

@@ -3,7 +3,7 @@ import { api, token, setUnauthorizedHandler, ApiError } from "./api.js";
 import { $, toast, withBusy, fromLocalInput } from "./ui.js";
 import {
   authView, sessionsView, bookingsView, teachView, profileView, certificateView,
-  notificationsView, chatsView, chatView, calendarView, weekStart, statsView,
+  notificationsView, chatsView, chatView, calendarView, weekStart, statsView, adminView,
 } from "./views.js";
 
 const view = $("#view");
@@ -19,6 +19,9 @@ const state = {
   savedOnly: false,
   sort: "date",
   stats: null,
+  adminUsers: [],
+  adminQ: "",
+  confirmAdmin: null,
   calWeek: weekStart().getTime(),
   calItems: [],
   waiting: [],
@@ -69,12 +72,13 @@ function render() {
     return;
   }
   $("#me").textContent = state.user.username;
+  $("#adminTab").hidden = !state.user.is_admin; // only hides the button; the server checks the role
   const navTab = state.tab === "chat" ? "chats" : state.tab;
   document.querySelectorAll(".tab").forEach((b) => b.setAttribute("aria-current", b.dataset.tab === navTab ? "page" : "false"));
   $("#bell").setAttribute("aria-current", state.tab === "notifications" ? "page" : "false");
   const views = {
     sessions: sessionsView, bookings: bookingsView, teach: teachView, profile: profileView, certificate: certificateView,
-    notifications: notificationsView, chats: chatsView, chat: chatView, calendar: calendarView, stats: statsView,
+    notifications: notificationsView, chats: chatsView, chat: chatView, calendar: calendarView, stats: statsView, admin: adminView,
   };
   view.innerHTML = views[state.tab]({ ...state, me: state.user });
   if (state.tab === "chat") {
@@ -145,6 +149,7 @@ async function fetchTab() {
     return { data, waiting };
   }
   if (state.tab === "stats") return { stats: await api.stats() };
+  if (state.tab === "admin") return { adminUsers: await api.adminUsers(state.adminQ || undefined) };
   if (state.tab === "calendar") {
     const [booked, teaching] = await Promise.all([api.myBookings(), api.mySessions()]);
     const calItems = [
@@ -232,6 +237,8 @@ view.addEventListener("click", async (e) => {
   }
   if (!state.user) return;
   if (act !== "del") state.confirmDel = null;
+  const confirmKey = act === "admin-del-session" ? `s${b.dataset.id}` : act === "admin-del-review" ? `r${b.dataset.id}` : null;
+  if (state.confirmAdmin !== confirmKey) state.confirmAdmin = null;
 
   try {
     if (act === "retry") return load();
@@ -269,6 +276,22 @@ view.addEventListener("click", async (e) => {
       return render();
     }
     if (act === "cal-open") return go(b.dataset.tab);
+    if (act === "admin-del-session" || act === "admin-del-review") {
+      if (state.confirmAdmin !== confirmKey) {  // first click asks, second click removes
+        state.confirmAdmin = confirmKey;
+        return render();
+      }
+      state.confirmAdmin = null;
+      await withBusy(b, () => (act === "admin-del-session" ? api.adminDeleteSession(+b.dataset.id) : api.adminDeleteReview(+b.dataset.id)));
+      toast(act === "admin-del-session" ? "Session removed. The tutor and students were notified." : "Review removed. The author was notified.");
+      return refresh();
+    }
+    if (act === "admin-block" || act === "admin-role") {
+      const value = b.dataset.v === "true";
+      await withBusy(b, () => (act === "admin-block" ? api.adminSetBlocked(+b.dataset.id, value) : api.adminSetAdmin(+b.dataset.id, value)));
+      toast(act === "admin-block" ? (value ? "User blocked." : "User unblocked.") : value ? "Admin role given." : "Admin role removed.");
+      return refresh();
+    }
     if (act === "export-csv") return exportCsv(state.data);
     if (act === "edit-profile" || act === "cancel-profile") {
       Object.assign(state, { editingProfile: act === "edit-profile", profileForm: null, profileErrors: [] });
@@ -328,6 +351,19 @@ view.addEventListener("click", async (e) => {
 });
 
 let searchTimer;
+let adminSearchTimer;
+view.addEventListener("input", (e) => {
+  if (e.target.dataset.act !== "admin-search") return;
+  clearTimeout(adminSearchTimer);
+  adminSearchTimer = setTimeout(async () => {
+    state.adminQ = e.target.value.trim();
+    await refresh();
+    const input = view.querySelector('[data-act="admin-search"]');
+    input?.focus();
+    input?.setSelectionRange(input.value.length, input.value.length);
+  }, 350);
+});
+
 view.addEventListener("input", (e) => {
   if (e.target.dataset.act !== "search") return;
   clearTimeout(searchTimer);
