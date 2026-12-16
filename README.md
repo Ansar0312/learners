@@ -224,12 +224,12 @@ alembic upgrade head
 
 | Member | Primary responsibility | Main files | Reviewed |
 |---|---|---|---|
-| Student 1 — _name_ | Database: models, relationships, migrations, ERD, seed data, DB tests; extra: `reviews`, `notifications`, `messages` tables, online-session columns, migrations 0002–0003 | `app/models/`, `app/database.py`, `app/config.py`, `alembic/`, `docker-compose.yml`, `scripts/seed.py`, `tests/conftest.py`, `tests/test_auth.py`, `tests/test_database.py`, `docs/ERD.md` | Student 2 |
-| Student 2 — _name_ | Backend: CRUD, booking workflow, auth/JWT, ownership checks, API tests; extra: reviews & replies, notifications, chat, recommendations, profile, search | `app/main.py`, `app/security.py`, `app/deps.py`, `app/exceptions.py`, `app/schemas/`, `app/services/`, `app/routers/`, `tests/test_sessions.py`, `tests/test_bookings.py`, `tests/test_extras.py`, `tests/test_social.py` | Student 1 |
+| Student 1 — @dosvinci | Database: models, relationships, migrations, ERD, seed data, DB tests; extra: `reviews`, `notifications`, `messages` tables, online-session columns, migrations 0002–0003 | `app/models/`, `app/database.py`, `app/config.py`, `alembic/`, `docker-compose.yml`, `scripts/seed.py`, `tests/conftest.py`, `tests/test_auth.py`, `tests/test_database.py`, `docs/ERD.md` | Student 2 |
+| Student 2 — @abayabay1234 | Backend: CRUD, booking workflow, auth/JWT, ownership checks, API tests; extra: reviews & replies, notifications, chat, recommendations, profile, search | `app/main.py`, `app/security.py`, `app/deps.py`, `app/exceptions.py`, `app/schemas/`, `app/services/`, `app/routers/`, `tests/test_sessions.py`, `tests/test_bookings.py`, `tests/test_extras.py`, `tests/test_social.py` | Student 1 |
 | Student 3 — _name_ | Frontend: pages, forms, responsive styling, accessibility; extra: star rating input, profile & rating breakdown, printable certificate, chat and notification screens | `frontend/index.html`, `frontend/css/`, `frontend/js/views.js`, `frontend/js/ui.js`, `frontend/assets/`, `docs/MANUAL_TESTS.md` | Student 4 |
-| Student 4 — _name_ | Frontend API/auth integration, UI states, integration checks, README, Vercel deployment; extra: notification/chat polling and badges, video-call link, calendar export, search | `frontend/js/api.js`, `frontend/js/app.js`, `frontend/js/config.js`, `vercel.json`, `api/index.py`, `README.md`, `docs/DEFENCE.md` | Student 3 |
+| Student 4 — @Ansar0312 | Frontend API/auth integration, UI states, integration checks, README, Vercel deployment; extra: notification/chat polling and badges, video-call link, calendar export, search | `frontend/js/api.js`, `frontend/js/app.js`, `frontend/js/config.js`, `vercel.json`, `api/index.py`, `README.md`, `docs/DEFENCE.md` | Student 3 |
 
-All members reviewed at least one merge request of another member and can explain the full request → response flow.
+All members reviewed at least one pull request of another member and can explain the full request → response flow.
 
 ## AI-use statement
 

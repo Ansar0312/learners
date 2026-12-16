@@ -4,12 +4,12 @@
 
 ## Части
 
-| Архив | Кто | Что внутри | Ветка | Коммитов | Ревьюер PR |
+| Архив | Кто (GitHub) | Что внутри | Ветка | Коммитов | Ревьюер PR |
 |---|---|---|---|---|---|
-| `part1_database.zip` | Student 1 | Docker PostgreSQL, модели (6 таблиц), миграции 0001–0003, сид-данные, настройка pytest, тесты входа и БД, ERD | `part1-database` | 11 | Student 2 |
-| `part2_backend.zip` | Student 2 | Argon2/JWT, схемы, сервисы (бронь, отзывы, чат, уведомления, рекомендации), роутеры, `main.py`, тесты API | `part2-backend` | 13 | Student 1 |
-| `part3_frontend_ui.zip` | Student 3 | `index.html`, CSS, картинка, `ui.js`, `views.js` (все экраны), чек-лист ручных тестов | `part3-frontend-ui` | 6 | Student 4 |
-| `part4_integration.zip` | Student 4 | `config.js`, `api.js`, `app.js` (fetch, токен, опрос сервера), Vercel, README, план защиты, этот гайд | `part4-integration` | 6 | Student 3 |
+| `part1_database.zip` | Student 1 — **dosvinci** | Docker PostgreSQL, модели (6 таблиц), миграции 0001–0003, сид-данные, настройка pytest, тесты входа и БД, ERD | `part1-database` | 11 | abayabay1234 |
+| `part2_backend.zip` | Student 2 — **abayabay1234** | Argon2/JWT, схемы, сервисы (бронь, отзывы, чат, уведомления, рекомендации), роутеры, `main.py`, тесты API | `part2-backend` | 13 | dosvinci |
+| `part3_frontend_ui.zip` | Student 3 — **4-й участник** | `index.html`, CSS, картинка, `ui.js`, `views.js` (все экраны), чек-лист ручных тестов | `part3-frontend-ui` | 6 | Ansar0312 |
+| `part4_integration.zip` | Student 4 — **Ansar0312** (уже залито: PR #1) | `config.js`, `api.js`, `app.js` (fetch, токен, опрос сервера), Vercel, README, план защиты, этот гайд | `part4-integration` | 6 | 4-й участник |
 
 В каждом архиве лежат папка `files/` (файлы уже разложены по путям проекта) и `ИНСТРУКЦИЯ.md` с готовыми командами.
 
