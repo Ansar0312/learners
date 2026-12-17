@@ -1,0 +1,22 @@
+# Local PostgreSQL for development and tests:  docker compose up -d
+# Creates two databases: learners (app) and learners_test (pytest only).
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: learners-db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-learners}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me}
+      POSTGRES_DB: learners
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-learners} -d learners"]
+      interval: 3s
+      retries: 10
+
+volumes:
+  pgdata:
