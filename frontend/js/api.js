@@ -57,7 +57,15 @@ export const api = {
   // meta
   subjects: () => request("/api/subjects"),
   // sessions (main resource, full CRUD)
-  listSessions: (subject, available, q) => request("/api/sessions", { query: { subject, available: available || undefined, q } }),
+  listSessions: (subject, available, q, saved, sort) =>
+    request("/api/sessions", { query: { subject, available: available || undefined, q, saved: saved || undefined, sort: sort === "date" ? undefined : sort } }),
+  stats: () => request("/api/stats"),
+  // admin (extra): the server answers 403 to everyone who is not an admin
+  adminUsers: (q) => request("/api/admin/users", { query: { q } }),
+  adminSetBlocked: (id, value) => request(`/api/admin/users/${id}/blocked`, { method: "PUT", body: { value } }),
+  adminSetAdmin: (id, value) => request(`/api/admin/users/${id}/admin`, { method: "PUT", body: { value } }),
+  adminDeleteSession: (id) => request(`/api/admin/sessions/${id}`, { method: "DELETE" }),
+  adminDeleteReview: (id) => request(`/api/admin/reviews/${id}`, { method: "DELETE" }),
   mySessions: () => request("/api/sessions/mine"),
   getSession: (id) => request(`/api/sessions/${id}`),
   createSession: (data) => request("/api/sessions", { method: "POST", body: data }),
@@ -71,6 +79,13 @@ export const api = {
   recommended: () => request("/api/sessions/recommended"),
   review: (bookingId, rating, comment) => request(`/api/bookings/${bookingId}/review`, { method: "POST", body: { rating, comment } }),
   profile: (userId) => request(`/api/users/${userId}/profile`),
+  changePassword: (current_password, new_password) => request("/api/auth/password", { method: "POST", body: { current_password, new_password } }),
+  // saved sessions and waitlist
+  saveSession: (id) => request(`/api/sessions/${id}/save`, { method: "PUT" }),
+  unsaveSession: (id) => request(`/api/sessions/${id}/save`, { method: "DELETE" }),
+  joinWaitlist: (id) => request(`/api/sessions/${id}/waitlist`, { method: "POST" }),
+  leaveWaitlist: (id) => request(`/api/sessions/${id}/waitlist`, { method: "DELETE" }),
+  waitingSessions: () => request("/api/sessions", { query: { waiting: true } }),
   updateProfile: (data) => request("/api/users/me", { method: "PATCH", body: data }),
   replyToReview: (reviewId, reply) => request(`/api/reviews/${reviewId}/reply`, { method: "POST", body: { reply } }),
   // notifications
